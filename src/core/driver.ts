@@ -420,6 +420,13 @@ const createScrollObserver = (
       cancelTimeout(burstEndTimer);
     },
     _fixScrollJump: () => {
+      // Fork delta 10: the held end replaces any anchored correction.
+      const held = store._flushHeldEnd();
+      if (held != NULL) {
+        store._flushJump();
+        scrollTo(normalizeScrollOffset(held));
+        return false;
+      }
       const [jump, shift] = store._flushJump();
       if (jump) {
         if (stillMomentumScrolling && onMomentumJump) {

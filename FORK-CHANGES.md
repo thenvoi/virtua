@@ -476,6 +476,32 @@ tjam, which styles each list through `className`.
 
 Tests: `react/VList.spec.tsx` (keyboard suite).
 
+## 10. `core/store.ts` + `core/driver.ts` + `react/Virtualizer.tsx` — end hold (`startAtEnd`)
+
+A chat opens at its newest message. Before this delta Band scrolled there with
+`scrollToIndex` after mount. The imperative scroll waits a microtask, targets
+estimated offsets, and corrects as rows measure, so the first painted frame
+could show the top of the history, then the newest rows, then a short slide.
+
+`startAtEnd` (read on mount, `Virtualizer` and `VList`) makes the end of the
+list the store's authority instead. When the viewport is first measured, and
+after every item resize, length change, estimator swap, or start-offset change
+while the hold lasts, the store sets its own scroll offset to
+`startSpacer + max(0, total - viewport)` and clears any anchored jump. The
+render range is computed from that offset in the same synchronous update, and
+the driver writes it in `_fixScrollJump` from the layout effect. All of this
+happens inside the ResizeObserver delivery that measured the rows, before
+paint, so the first frame already shows the measured newest rows.
+
+The hold ends on the first scroll event it did not write (more than 1 px from
+its own offset), a user gesture, or any imperative or smooth scroll. After
+that the list behaves exactly as without the prop. Content shorter than the
+viewport writes nothing.
+
+Tests: `core/end-hold.spec.ts` (store), `react/start-at-end.browser.spec.tsx`
+(Chromium and WebKit; samples the state right after the list's first rendered
+frame and fails if the held write is disabled).
+
 ## Automation — `jam-rebase-patch.yml`, `jam-release.yml`
 
 - **`jam-rebase-patch.yml`** (weekly + dispatch): fetch upstream tags, newest

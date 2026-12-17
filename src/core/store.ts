@@ -163,6 +163,11 @@ export type VirtualStore = {
     order: readonly number[];
   }): boolean;
   _flushJump(): [number, boolean];
+  /**
+   * Fork delta 10: the absolute offset the end hold requires, once. The driver
+   * writes it in the same commit, before paint.
+   */
+  _flushHeldEnd(): number | null;
   $subscribe(target: number, cb: Subscriber): () => void;
   $update(...action: Actions): void;
 };
@@ -192,8 +197,14 @@ export const createVirtualStore = (
     $replaceSizes: replaceSizes,
   }: Layout,
   ssrCount: number = 0,
+  startAtEnd: boolean = false,
 ): VirtualStore => {
   let isSSR = !!ssrCount;
+  // Fork delta 10: hold the end of the list in view from the first measurement
+  // until the first scroll this store did not write. The driver writes the
+  // held offset before paint, so the first frame already shows the end.
+  let _endHeld = startAtEnd;
+  let _heldWrite: number | null = NULL;
   let stateVersion: StateVersion = 1;
   let viewportSize = 0;
   let startSpacerSize = 0;
@@ -443,6 +454,11 @@ export const createVirtualStore = (
       jump = 0;
       return [_flushedJump, _scrollMode === SCROLL_BY_SHIFT];
     },
+    _flushHeldEnd: () => {
+      const offset = _heldWrite;
+      _heldWrite = NULL;
+      return offset;
+    },
     $subscribe: (target, cb) => {
       const sub: [number, Subscriber] = [target, cb];
       subscribers.add(sub);
@@ -454,6 +470,19 @@ export const createVirtualStore = (
       let shouldSync: boolean | undefined;
       let mutated = 0;
       let shouldFlushPendingJump = false;
+
+      if (
+        _endHeld &&
+        // A scroll the hold did not write, a user gesture, or an imperative
+        // scroll takes ownership of the position.
+        ((type === ACTION_SCROLL && abs(payload - scrollOffset) > 1) ||
+          (type === ACTION_USER_GESTURE && payload) ||
+          type === ACTION_MANUAL_SCROLL ||
+          type === ACTION_BEFORE_MANUAL_SMOOTH_SCROLL)
+      ) {
+        _endHeld = false;
+        _heldWrite = NULL;
+      }
 
       switch (type) {
         case ACTION_SCROLL: {
@@ -661,6 +690,26 @@ export const createVirtualStore = (
           _frozenRange = getRange(payload, payload + viewportSize);
           mutated = UPDATE_VIRTUAL_STATE;
           break;
+        }
+      }
+
+      if (
+        _endHeld &&
+        viewportSize &&
+        (type === ACTION_VIEWPORT_RESIZE ||
+          type === ACTION_ITEM_RESIZE ||
+          type === ACTION_ITEMS_LENGTH_CHANGE ||
+          type === ACTION_ITEM_SIZE_ESTIMATOR_CHANGE ||
+          type === ACTION_START_OFFSET_CHANGE)
+      ) {
+        // The end is authoritative while held, so anchored corrections are moot.
+        jump = 0;
+        pendingJump = 0;
+        const end = startSpacerSize + max(0, getTotalSize() - viewportSize);
+        if (end !== scrollOffset) {
+          scrollOffset = end;
+          _heldWrite = end;
+          mutated |= UPDATE_VIRTUAL_STATE;
         }
       }
 

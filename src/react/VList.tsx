@@ -73,6 +73,7 @@ export interface VListProps<T = unknown>
       | "horizontal"
       | "cache"
       | "ssrCount"
+      | "startAtEnd"
       | "item"
       | "onScroll"
       | "onScrollEnd"
@@ -96,6 +97,7 @@ export const VList = /*#__PURE__*/ forwardRef<VListHandle, VListProps>(
       keepMounted,
       cache,
       ssrCount,
+      startAtEnd,
       item,
       onScroll,
       onScrollEnd,
@@ -153,6 +155,7 @@ export const VList = /*#__PURE__*/ forwardRef<VListHandle, VListProps>(
           keepMounted={keepMounted}
           cache={cache}
           ssrCount={ssrCount}
+          startAtEnd={startAtEnd}
           item={item}
           onScroll={onScroll}
           onScrollEnd={onScrollEnd}

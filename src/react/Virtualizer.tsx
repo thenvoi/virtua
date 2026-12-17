@@ -169,6 +169,12 @@ export interface VirtualizerProps<T = unknown> {
    */
   ssrCount?: number;
   /**
+   * Show the end of the list from the first painted frame, for example a chat that opens at its newest message.
+   * The end stays in view while items measure, until the user scrolls or an imperative scroll runs.
+   * Read on mount only. Fork delta 10, not upstream virtua.
+   */
+  startAtEnd?: boolean;
+  /**
    * Component or element type for container element.
    * @defaultValue "div"
    */
@@ -251,11 +257,12 @@ const useVirtualizerState = (
   cache: VirtualizerProps["cache"],
   ssrCount: VirtualizerProps["ssrCount"],
   horizontalProp: VirtualizerProps["horizontal"],
+  startAtEnd: VirtualizerProps["startAtEnd"],
 ) =>
   useStatic(() => {
     const isHorizontal = !!horizontalProp;
     const layout = createListLayout(count, itemSize, cache);
-    const store = createVirtualStore(layout, ssrCount);
+    const store = createVirtualStore(layout, ssrCount, !!startAtEnd);
     const renderState = createRenderState(store, itemSize, ssrCount);
     return [
       store,
@@ -285,6 +292,7 @@ export const Virtualizer = /*#__PURE__*/ forwardRef<
       cache,
       startMargin = 0,
       ssrCount,
+      startAtEnd,
       as: Element = "div",
       item: ItemElement = "div",
       scrollRef,
@@ -310,7 +318,14 @@ export const Virtualizer = /*#__PURE__*/ forwardRef<
     const onResize = useLatestRef(onResizeProp);
 
     const [store, layout, driver, isHorizontal, renderState] =
-      useVirtualizerState(count, itemSize, cache, ssrCount, horizontalProp);
+      useVirtualizerState(
+        count,
+        itemSize,
+        cache,
+        ssrCount,
+        horizontalProp,
+        startAtEnd,
+      );
 
     // Prepend and shrink consume the old estimator's index space first.
     // Plain growth installs the new estimator before pricing added rows.
